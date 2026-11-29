@@ -6,6 +6,8 @@ const SERVICE_RULES = {
   "תספורת": {duration: 45, priority: 48, tone: "רווחיות רגילה"},
   "ייעוץ": {duration: 30, priority: 30, tone: "בירור ראשוני"}
 };
+const LOCATION_NAMES = { tea: "מספרה תא", nitzan: "מספרה ניצנים" };
+const SERVICE_FREQUENCY = { "החלקה": 12, "גוונים": 8, "צביעה": 6, "תספורת + פן": 4, "תספורת": 4, "ייעוץ": 2 };
 
 const seed = {
   activeTab: "dashboard",
@@ -14,7 +16,7 @@ const seed = {
   selectedLead: null,
   toast: "",
   customers: [
-    {id:"c1", name:"מיכל כהן", phone:"050-555-1010", returning:true, visits:8, last:"לפני 3 שבועות"},
+    {id:"c1", name:"מיכל כהן", phone:"050-555-1010", returning:true, visits:8, last:"לפני 3 שבועות", service:"החלקה", frequencyWeeks:12},
     {id:"c2", name:"שירה לוי", phone:"052-555-2020", returning:true, visits:5, last:"לפני חודש"},
     {id:"c3", name:"נועה רז", phone:"054-555-3030", returning:true, visits:3, last:"לפני חודשיים"},
     {id:"c4", name:"רוני ישראלי", phone:"050-555-4040", returning:false, visits:0, last:"פנייה חדשה"},
@@ -23,7 +25,17 @@ const seed = {
     {id:"c7", name:"תמר שחר", phone:"050-555-7070", returning:true, visits:7, last:"לפני 3 שבועות"},
     {id:"c8", name:"מאיה לוי", phone:"052-555-8080", returning:true, visits:2, last:"לפני חודשיים"},
     {id:"c9", name:"ענבל כהן", phone:"054-555-9090", returning:true, visits:5, last:"לפני חודש"},
-    {id:"c10", name:"גלי רום", phone:"050-555-1111", returning:false, visits:0, last:"פנייה חדשה"}
+    {id:"c10", name:"גלי רום", phone:"050-555-1111", returning:false, visits:0, last:"פנייה חדשה", service:"החלקה", frequencyWeeks:12}
+  ],
+  clientSlots: [
+    {id:"S-1", date:"03.12", time:"09:00", location:"tea", status:"open"},
+    {id:"S-2", date:"03.12", time:"10:00", location:"tea", status:"closed", customerId:"c5", service:"תספורת"},
+    {id:"S-3", date:"03.12", time:"12:00", location:"tea", status:"open"},
+    {id:"S-4", date:"04.12", time:"16:00", location:"tea", status:"open"},
+    {id:"S-5", date:"05.12", time:"09:00", location:"nitzan", status:"open"},
+    {id:"S-6", date:"05.12", time:"10:00", location:"nitzan", status:"closed", customerId:"c7", service:"גוונים"},
+    {id:"S-7", date:"05.12", time:"12:00", location:"nitzan", status:"open"},
+    {id:"S-8", date:"06.12", time:"17:00", location:"nitzan", status:"open"}
   ],
   leads: [
     {id:"L-1048", name:"מיכל כהן", phone:"050-555-1010", service:"החלקה", people:["מיכל"], slots:"שלישי או רביעי אחרי 16:00", options:[{day:"tue",slot:"16:00",label:"שלישי 16:00"},{day:"wed",slot:"16:00",label:"רביעי 16:00"}], source:"WhatsApp", status:"new", created:"היום, 14:42", note:"לקוחה חוזרת; ביקשה לבדוק התאמה לשיער", priority:98},
@@ -62,10 +74,12 @@ function priority(lead){ return lead.priority || rule(lead.service).priority + (
 function leadById(id){ return state.leads.find(l=>l.id===id); }
 function showToast(message){ state.toast=message; render(); setTimeout(()=>{state.toast="";render();},2600); }
 const INTAKE_URL="https://moreftik-cmyk.github.io/nir-salon-demo/";
+const CUSTOMER_BOOKING_URL="https://moreftik-cmyk.github.io/nir-salon-demo/?client=1";
 const DAY_NAMES={tue:"שלישי",wed:"רביעי",thu:"חמישי"};
 function bookingForLead(lead){ return state.bookings.find(b=>b.leadId===lead.id&&b.status==="confirmed"); }
 function copyText(text,message){ navigator.clipboard?.writeText(text).catch(()=>{}); showToast(message); }
 function copyIntakeLink(){ copyText(INTAKE_URL,"קישור השאלון הועתק"); }
+function copyCustomerBookingLink(){ copyText(CUSTOMER_BOOKING_URL,"קישור קביעת התורים ללקוחות הועתק"); }
 function copyIntakeMessage(){ copyText("היי 😊 כדי שאוכל לבדוק עבורך טיפול, זמן ועלות, מלאי בבקשה את השאלון הקצר כאן: "+INTAKE_URL,"הודעת השאלון הועתקה"); }
 function openIntakeWhatsApp(){ const text="היי 😊 כדי שאוכל לבדוק עבורך טיפול, זמן ועלות, מלאי בבקשה את השאלון הקצר כאן: "+INTAKE_URL; window.open(`https://wa.me/?text=${encodeURIComponent(text)}`,"_blank"); showToast("הודעת השאלון מוכנה לשליחה"); }
 function openWhatsApp(lead){
@@ -80,7 +94,29 @@ function addPerson(){ const el=document.querySelector("#people-list"); if(!el)re
 function submitLead(e){
   e.preventDefault(); const f=new FormData(e.target); const people=[f.get("name"),...f.getAll("person").filter(Boolean)]; const service=f.get("service");
   const lead={id:`L-${1050+state.leads.length}`,name:f.get("name"),phone:f.get("phone"),service,people,slots:f.get("slots"),source:f.get("source"),status:"new",created:"עכשיו",note:f.get("note")||"נוצרה דרך טופס הקליטה",priority:rule(service).priority};
-  state.leads.unshift(lead); if(!state.customers.some(c=>c.phone===lead.phone)) state.customers.unshift({id:`c${Date.now()}`,name:lead.name,phone:lead.phone,returning:false,visits:0,last:"פנייה חדשה"}); state.activeTab="leads"; showToast("הפנייה נקלטה וסודרה לפי עדיפות");
+  state.leads.unshift(lead); if(!state.customers.some(c=>c.phone===lead.phone)) state.customers.unshift({id:`c${Date.now()}`,name:lead.name,phone:lead.phone,returning:false,visits:0,last:"פנייה חדשה",service,frequencyWeeks:SERVICE_FREQUENCY[service]||4}); state.activeTab="leads"; showToast("הפנייה נקלטה וסודרה לפי עדיפות");
+}
+function publicSlotById(id){ return state.clientSlots.find(s=>s.id===id); }
+function clientSlotLabel(slot){ return `${slot.date} · ${slot.time}`; }
+function selectClientSlot(id){ const slot=publicSlotById(id); if(!slot||slot.status!=="open") return showToast("הסלוט כבר נסגר — בחרי מועד אחר"); state.selectedClientSlot=id; render(); }
+function submitClientBooking(e){
+  e.preventDefault(); const slot=publicSlotById(state.selectedClientSlot); if(!slot||slot.status!=="open") return showToast("הסלוט כבר נתפס — בחרי מועד אחר");
+  const f=new FormData(e.target), name=String(f.get("name")||"").trim(), phone=String(f.get("phone")||"").trim(), service=f.get("service");
+  let customer=state.customers.find(c=>c.phone===phone);
+  if(customer){ customer.name=name||customer.name; customer.service=service; customer.frequencyWeeks=customer.frequencyWeeks||SERVICE_FREQUENCY[service]||4; }
+  else { customer={id:`c${Date.now()}`,name,phone,returning:false,visits:0,last:"נקבע תור ראשון",service,frequencyWeeks:SERVICE_FREQUENCY[service]||4}; state.customers.unshift(customer); }
+  slot.status="closed"; slot.customerId=customer.id; slot.service=service;
+  state.clientBookingMessage=`הבקשה נקלטה עבור ${name}. קביעת התור תאושר סופית רק לאחר הודעת אישור חוזרת מניר.`; state.selectedClientSlot=null; render();
+}
+function customerPortalView(){
+  const selected=state.selectedClientSlot&&publicSlotById(state.selectedClientSlot);
+  if(selected) return `<div class="client-portal"><div class="client-brand"><span class="brand-mark">N</span><div><b>NIR SALON</b><small>קביעת תורים</small></div></div><div class="client-card"><div class="eyebrow">בחירת תור</div><h1>בחירת תור · ${esc(clientSlotLabel(selected))}</h1><p>הסלוט נשמר עבורך בזמן מילוי הפרטים. קביעת התור תאושר סופית רק לאחר הודעת אישור חוזרת מניר.</p><form class="client-form" onsubmit="submitClientBooking(event)"><label>שם מלא<input name="name" required placeholder="השם שלך"></label><label>טלפון<input name="phone" required placeholder="050-0000000"></label><label>סוג תספורת<select name="service" required>${Object.keys(SERVICE_RULES).map(s=>`<option>${s}</option>`).join("")}</select></label><div class="client-form-actions"><button class="btn ghost" type="button" onclick="state.selectedClientSlot=null;render()">חזרה לסלוטים</button><button class="btn primary" type="submit">שמירת הסלוט</button></div></form><div class="demo-note">זהו דמו עם נתוני הדגמה בלבד. במערכת האמיתית השמירה תתבצע בשרת.</div></div></div>`;
+  const grouped=Object.keys(LOCATION_NAMES).map(loc=>{ const slots=state.clientSlots.filter(s=>s.location===loc); return `<section class="client-location"><div class="client-location-head"><div><div class="eyebrow">מיקום</div><h2>${LOCATION_NAMES[loc]}</h2></div><span>${slots.filter(s=>s.status==='open').length} פתוחים</span></div><div class="client-slots">${slots.map(s=>`<button class="client-slot ${s.status}" ${s.status==='open'?`onclick="selectClientSlot('${s.id}')"`:"disabled"}><strong>${esc(s.date)}</strong><span>${esc(s.time)}</span><em>${s.status==='open'?"פתוח":"סגור"}</em></button>`).join("")}</div></section>`;}).join("");
+  return `<div class="client-portal"><div class="client-brand"><span class="brand-mark">N</span><div><b>NIR SALON</b><small>קביעת תורים</small></div></div><div class="client-card client-intro"><div class="eyebrow">קישור קבוע ללקוחות</div><h1>בחירת מועד לתור</h1><p>בחרי תאריך ושעה פנויים. לאחר הבחירה נמלא את הפרטים שלך ונשמור את הסלוט עבורך.</p><div class="client-notice">קביעת התור תאושר סופית רק לאחר שתקבלי הודעת אישור חוזרת.</div></div>${state.clientBookingMessage?`<div class="client-success">✓ ${esc(state.clientBookingMessage)}</div>`:""}${grouped}<div class="client-demo-note">הקישור מציג רק תאריך, שעה וסטטוס. אין כאן פרטים של לקוחות אחרות.</div></div>`;
+}
+function clientPortalAdminView(){
+  const open=state.clientSlots.filter(s=>s.status==='open').length, closed=state.clientSlots.length-open;
+  return `<div class="page-head"><div><div class="eyebrow">קישור חיצוני ללקוחות</div><h1>מאגר תורים פתוח</h1><p>הלקוחות רואות רק תאריך, שעה וסטטוס. לאחר בחירה המערכת אוספת שם וטלפון ומזהה את הלקוחה במאגר.</p></div><div class="client-admin-actions"><button class="btn primary" onclick="copyCustomerBookingLink()">העתקת קישור ללקוחות</button><a class="btn ghost" href="${CUSTOMER_BOOKING_URL}" target="_blank">פתיחת הקישור</a></div></div><div class="stat-grid"><div class="stat accent"><span>סלוטים פתוחים</span><strong>${open}</strong><small>זמינים לבחירה</small></div><div class="stat"><span>סלוטים סגורים</span><strong>${closed}</strong><small>נתפסו או הוזמנו</small></div><div class="stat"><span>מיקומים</span><strong>2</strong><small>תא · ניצנים</small></div><div class="stat"><span>קישור לקוחות</span><strong>1</strong><small>קישור אחיד שמתעדכן</small></div></div><section class="client-admin-card"><div class="section-head"><div><div class="eyebrow">ניהול פנימי</div><h2>סלוטים לפי מיקום</h2></div><span class="demo-note">במערכת האמיתית כל שינוי יישמר בשרת</span></div><div class="client-admin-list">${state.clientSlots.map(s=>`<div class="client-admin-row"><strong>${LOCATION_NAMES[s.location]}</strong><span>${esc(s.date)} · ${esc(s.time)}</span><span class="tag ${s.status==='open'?'booked':'waiting'}">${s.status==='open'?'פתוח':'סגור'}</span><small>${s.customerId?esc((state.customers.find(c=>c.id===s.customerId)||{}).name||'לקוחה במאגר'):'זמין להזמנה'}</small></div>`).join("")}</div></section><div class="demo-note client-admin-note">הדמו מדגים את הזרימה בלבד. אין כאן מסד נתונים אמיתי, אימות טלפון או נעילה בין משתמשים במקביל.</div>`;
 }
 function setTab(tab){state.activeTab=tab; state.selectedLead=null; state.selectedCustomer=null; render();}
 function shiftWeek(delta){state.weekOffset=(state.weekOffset||0)+delta; render();}
@@ -143,5 +179,11 @@ function calendarPoolV2(){
 function calendarViewV2(){
   return `<div class="page-head calendar-page-head"><div class="calendar-title"><div class="eyebrow">מרכז השיבוץ של ניר</div><h1>יומן עבודה · שבועיים קדימה</h1><p>כל הפניות מופיעות ביומן, גם כשהן ממתינות לאישור. ניר יכול לאשר, לשנות ולנוע קדימה לפי שבוע או חודש.</p><div class="calendar-hint"><b>שתי טבלאות נפרדות</b><span>השבועות מוצגים אחד מתחת לשני כדי לראות רצף שיבוצים.</span></div></div><div class="calendar-actions"><div class="calendar-legend"><button class="btn ghost week-nav" onclick="shiftMonth(-1)">‹ חודש קודם</button><button class="btn ghost week-nav" onclick="shiftWeek(-1)">‹ שבוע קודם</button><button class="btn ghost week-nav" onclick="resetWeek()">השבוע</button><button class="btn ghost week-nav" onclick="shiftWeek(1)">שבוע הבא ›</button><button class="btn ghost week-nav" onclick="shiftMonth(1)">חודש הבא ›</button><button class="btn ghost" onclick="setTab('leads')">כל הפניות</button></div></div></div>${calendarPendingV2()}<div class="dispatch-layout"><section class="calendar-two-weeks">${calendarWeekV2(0)}${calendarWeekV2(1)}<div class="calendar-foot-note">שיבוץ חדש מסומן כממתין לאישור ניר. לאחר שהלקוחה מאשרת, התור הופך למאושר; בקשת שינוי עוברת לרשימת חריגים.</div></section>${calendarPoolV2()}</div>`;
 }
-function render(){const root=document.querySelector("#app"); if(!root)return; const body=state.activeTab==='dashboard'?dashboard():state.activeTab==='leads'?leadsView():state.activeTab==='new'?newLead():state.activeTab==='calendar'?calendarViewV2():state.activeTab==='customers'?customersView():accountingView(); root.innerHTML=`<div class="shell"><header class="topbar"><div class="brand"><span class="brand-mark">N</span><span><b>NIR</b> SALON <small>ניהול פניות ותורים</small></span></div><nav>${[['dashboard','סקירה','⌂'],['leads','פניות','◈'],['new','פנייה חדשה','＋'],['calendar','יומן','◷'],['customers','לקוחות','◎'],['accounting','כספים','₪']].map(([k,t,i])=>`<button class="nav-btn ${state.activeTab===k?'active':''}" onclick="setTab('${k}')"><i>${i}</i>${t}</button>`).join("")}</nav><div class="demo-pill"><span></span> מצב דמו</div></header><main>${body}</main><footer><span>NIR SALON · דמו קונספט</span><span>WhatsApp מוכן לשליחה · נתוני הדגמה בלבד</span></footer>${state.toast?`<div class="toast">✓ ${esc(state.toast)}</div>`:""}</div>`;}
-if(typeof window!=="undefined"){window.render=render;window.setTab=setTab;window.shiftWeek=shiftWeek;window.shiftMonth=shiftMonth;window.resetWeek=resetWeek;window.addPerson=addPerson;window.submitLead=submitLead;window.selectLead=selectLead;window.openWhatsApp=openWhatsApp;window.copyIntakeLink=copyIntakeLink;window.copyIntakeMessage=copyIntakeMessage;window.openIntakeWhatsApp=openIntakeWhatsApp;window.leadById=leadById;window.updateStatus=updateStatus;window.showToast=showToast;window.dragLead=dragLead;window.dragBooking=dragBooking;window.placeLeadOption=placeLeadOption;window.dropOnCalendar=dropOnCalendar;window.approveBooking=approveBooking;window.selectCustomer=selectCustomer;window.exportAccounting=exportAccounting;window.prepareReceipt=prepareReceipt;window.state=state;window.SERVICE_RULES=SERVICE_RULES;}
+function isClientPortal(){ return typeof window!=="undefined" && new URLSearchParams(window.location.search).get("client")==="1"; }
+function render(){
+  const root=document.querySelector("#app"); if(!root)return;
+  if(isClientPortal()){ root.innerHTML=customerPortalView(); return; }
+  const body=state.activeTab==='dashboard'?dashboard():state.activeTab==='leads'?leadsView():state.activeTab==='new'?newLead():state.activeTab==='calendar'?calendarViewV2():state.activeTab==='customers'?customersView():state.activeTab==='portal'?clientPortalAdminView():accountingView();
+  root.innerHTML=`<div class="shell"><header class="topbar"><div class="brand"><span class="brand-mark">N</span><span><b>NIR</b> SALON <small>ניהול פניות ותורים</small></span></div><nav>${[['dashboard','סקירה','⌂'],['leads','פניות','◈'],['new','פנייה חדשה','＋'],['calendar','יומן','◷'],['customers','לקוחות','◎'],['portal','קישור לקוחות','↗'],['accounting','כספים','₪']].map(([k,t,i])=>`<button class="nav-btn ${state.activeTab===k?'active':''}" onclick="setTab('${k}')"><i>${i}</i>${t}</button>`).join("")}</nav><div class="demo-pill"><span></span> מצב דמו</div></header><main>${body}</main><footer><span>NIR SALON · דמו קונספט</span><span>WhatsApp מוכן לשליחה · נתוני הדגמה בלבד</span></footer>${state.toast?`<div class="toast">✓ ${esc(state.toast)}</div>`:""}</div>`;
+}
+if(typeof window!=="undefined"){window.render=render;window.setTab=setTab;window.shiftWeek=shiftWeek;window.shiftMonth=shiftMonth;window.resetWeek=resetWeek;window.addPerson=addPerson;window.submitLead=submitLead;window.selectLead=selectLead;window.openWhatsApp=openWhatsApp;window.copyIntakeLink=copyIntakeLink;window.copyIntakeMessage=copyIntakeMessage;window.openIntakeWhatsApp=openIntakeWhatsApp;window.copyCustomerBookingLink=copyCustomerBookingLink;window.selectClientSlot=selectClientSlot;window.submitClientBooking=submitClientBooking;window.leadById=leadById;window.updateStatus=updateStatus;window.showToast=showToast;window.dragLead=dragLead;window.dragBooking=dragBooking;window.placeLeadOption=placeLeadOption;window.dropOnCalendar=dropOnCalendar;window.approveBooking=approveBooking;window.selectCustomer=selectCustomer;window.exportAccounting=exportAccounting;window.prepareReceipt=prepareReceipt;window.state=state;window.SERVICE_RULES=SERVICE_RULES;}
