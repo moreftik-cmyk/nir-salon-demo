@@ -3,7 +3,8 @@ const html=fs.readFileSync('index.html','utf8'); let errors=[];
 const dom=new JSDOM(html,{runScripts:'dangerously',url:'https://example.test/',beforeParse(w){w.alert=()=>{};w.confirm=()=>true;w.scrollTo=()=>{};w.open=()=>{};w.navigator.clipboard={writeText:async()=>{}};w.requestAnimationFrame=fn=>setTimeout(fn,0);}});
 dom.window.addEventListener('error',e=>errors.push(e.error||e.message));
 const w=dom.window;
-for(const tab of ['dashboard','leads','new','customers','calendar']){w.setTab(tab); if(!w.document.querySelector('#app').textContent.trim()) throw new Error(`empty tab ${tab}`);}
+for(const tab of ['dashboard','leads','new','customers','calendar','accounting']){w.setTab(tab); if(!w.document.querySelector('#app').textContent.trim()) throw new Error(`empty tab ${tab}`);}
+w.setTab('accounting'); if(!w.document.querySelector('.accounting-card')) throw new Error('accounting view missing'); if(!w.document.body.textContent.includes('רואת החשבון')) throw new Error('accounting export action missing');
 w.setTab('calendar'); if(!w.document.querySelector('.week-board')) throw new Error('weekly calendar missing'); if(w.document.querySelectorAll('.day-head').length!==3) throw new Error('working day columns missing'); if(!w.document.body.textContent.includes('שלישי')) throw new Error('working day labels missing');
 w.setTab('new'); const form=w.document.querySelector('.lead-form'); if(!form) throw new Error('form missing');
 form.querySelector('[name=name]').value='בדיקת מערכת'; form.querySelector('[name=phone]').value='050-1111111'; form.querySelector('[name=service]').value='החלקה'; form.querySelector('[name=slots]').value='מחר אחרי 16:00'; form.dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));
