@@ -106,5 +106,10 @@
 .client-location-head p{margin:4px 0 0;color:#8b98a8;font-size:11px}
 @media(max-width:1000px){.dispatch-layout{grid-template-columns:1fr}.dispatch-layout>.dispatch-pool{grid-column:auto;position:static;order:2;max-height:380px}.dispatch-layout>.calendar-two-weeks{grid-column:auto;order:1}}
 @media(max-width:600px){.client-month-cell{min-height:78px;padding:6px}.client-month-date span{display:none}.client-month-slots .client-slot span{font-size:12px}}
+/* The dispatch rail stays on the right of the two-week calendar on desktop. */
+.dispatch-layout{display:grid!important;grid-template-columns:minmax(300px,34%) minmax(0,1fr)!important;direction:rtl!important;align-items:start!important}
+.dispatch-layout>.dispatch-pool{grid-column:1!important;grid-row:1!important;position:sticky;top:18px;max-height:calc(100vh - 170px);overflow:auto}
+.dispatch-layout>.calendar-two-weeks{grid-column:2!important;grid-row:1!important}
+@media(max-width:1000px){.dispatch-layout{grid-template-columns:1fr!important}.dispatch-layout>.dispatch-pool{grid-column:1!important;grid-row:2!important;position:static;max-height:380px}.dispatch-layout>.calendar-two-weeks{grid-column:1!important;grid-row:1!important}}
 </style>
 </head><body><div id="app"></div><script>/*CORE*/</script><script>render();</script></body></html>
